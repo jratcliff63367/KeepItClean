@@ -62,7 +62,7 @@ footer{padding:22px 0;border-top:1px solid var(--line);margin-top:25px}
 <details><summary>See performance by voice and how to read the results</summary>
 <div id="breakdown"></div>
 <p>Timing runs from submission through the final poll, including local HTTP, queueing and any multiple edits. The median includes only messages sent for review. These are observed wall times on a shared CPU host. The spotlight runs use different concurrency and stay out of the totals.</p>
-<p>Strong means at least one complete normalized match. Possible means a fuzzy or embedded match only. Clear means no flagged text. These are detector rules, not probability estimates. Edited means the output passed mechanical validation. The filter cannot judge whether a line is funny or faithful.</p>
+<p>Dictionary and model columns are independent timed runs. Preferred mode uses the dictionary when busy or if review fails. Filters and totals follow the model run. Strong means at least one complete normalized match. Possible means a fuzzy or embedded match only. Clear means no flagged text. These are detector rules, not probability estimates. Edited means the output passed mechanical validation. The filter cannot judge whether a line is funny or faithful.</p>
 <p>Unsafe covers failed validation, including incomplete JSON, forbidden characters, a further dictionary hit or an invalid KEEP. A timeout means the review missed its deadline. Withheld text never reached recipients. No replacement was invented for a missing result.</p></details>
 <div class="controls">
 <label>Category<select id="cat"><option value="">All categories</option></select></label>
@@ -115,12 +115,18 @@ function show(){
  for(const r of x.rows.filter(accepted)){
   const card=add($("rows"),"article");add(card,"h3",r.profile);const grid=add(card,"div","","grid");
   if(x.id===1){const t=add(grid,"div","","cell target");add(t,"div","Writing target","kicker");add(t,"p",targets[r.profile])}
+  if(r.dictionary){
+   const d=r.dictionary,n=add(grid,"div","",d.reason?"cell error":"cell");
+   add(n,"div","Dictionary only","kicker");
+   add(n,"small",[d.status,d.reason,d.us.toFixed(1)+" µs"].filter(Boolean).join(" · "));
+   add(n,"p",d.output||"No message delivered.");
+  }
   cell(grid,r,primary.model);
-  if(x.id===1)for(const run of spotlight)cell(grid,run.items[0].rows.find(a=>a.profile===r.profile),run.model);
+  for(const run of spotlight)if(run.items.length>=x.id)cell(grid,run.items[x.id-1].rows.find(a=>a.profile===r.profile),run.model);
  }}
 function select(){
  const saved=$("cases").value,q=$("q").value.toLowerCase().trim();
- found=primary.items.filter(x=>(!$("cat").value||x.category===$("cat").value)&&x.rows.some(r=>accepted(r)&&(x.text+" "+r.output).toLowerCase().includes(q)));
+ found=primary.items.filter(x=>(!$("cat").value||x.category===$("cat").value)&&x.rows.some(r=>accepted(r)&&(x.text+" "+r.output+" "+(r.dictionary?.output||"")).toLowerCase().includes(q)));
  $("cases").replaceChildren();for(const x of found)opt($("cases"),x.id,String(x.id).padStart(2,"0")+" · "+x.category);
  if(found.some(x=>x.id===Number(saved)))$("cases").value=saved;show()}
 for(const id of ["cat","voice","outcome","q"])$(id).oninput=select;

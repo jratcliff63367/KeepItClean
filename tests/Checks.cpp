@@ -170,5 +170,75 @@ int main(int argc, char** argv)
     }
     CHECK(seen == 65535 && !f->poll(r));
     f->release();
+    Config fast;
+    fast.mode = Mode::eDictionaryOnly;
+    fast.port = 0;
+    fast.replacements = "6675636b sand|stones|clay\n* petals|leaves";
+    f = KeepItClean::create(fast);
+    CHECK(f && !f->mayContainProfanity("lift", 4) && f->mayContainProfanity(term.data(), 4));
+    CHECK(f->mayContainProfanity(nullptr, 1));
+    CHECK(f->replace("lift", 4).status == Status::ePass);
+    std::string previous;
+    for (unsigned i = 0; i < 100; ++i)
+    {
+        auto edit = sendLine(*f, term);
+        CHECK(edit.status == Status::eReplace && edit.path == Path::eDictionary && edit.text != previous);
+        previous = edit.text;
+    }
+    for (std::string sample : {"\x46\x2e\x55\x2e\x43\x2e\x4b", "\x46\x55\x4b\x43"})
+    {
+        auto edit = f->replace(sample.data(), sample.size());
+        CHECK(edit.status == Status::eReplace &&
+              (std::string(edit.text) == "SAND" || std::string(edit.text) == "STONES" ||
+               std::string(edit.text) == "CLAY"));
+    }
+    CHECK(sendLine(*f, "🌴 " + term + " " + term + " east").status == Status::eReplace);
+    CHECK(sendLine(*f, flood).status == Status::eReject);
+    CHECK(!f->poll(r));
+    f->release();
+    fast.replacements = "* verylong";
+    f = KeepItClean::create(fast);
+    CHECK(f && sendLine(*f, std::string(507, 'x') + " " + term).status == Status::eReject);
+    f->release();
+    for (auto bad : {"* ", "* safe|", "* safe|safe", "gg nope", "* safe\n* other"})
+    {
+        fast.replacements = bad;
+        CHECK(!KeepItClean::create(fast));
+    }
+    fast.replacements = "* sand|stones";
+    fast.mode = Mode::eLlmPreferred;
+    fast.port = c.port;
+    fast.prompt = "Slow";
+    fast.timeoutMs = 120;
+    fast.maxConcurrentInference = 2;
+    f = KeepItClean::create(fast);
+    CHECK(f && sendLine(*f, term, 1).status == Status::eDeferred);
+    CHECK(sendLine(*f, term, 2).status == Status::eDeferred);
+    for (unsigned user = 3; user < 503; ++user)
+    {
+        auto edit = sendLine(*f, term, user);
+        CHECK(edit.status == Status::eReplace && edit.path == Path::eDictionary &&
+              edit.reason == Reason::eBusy);
+        CHECK(sendLine(*f, "east", user).status == Status::ePass);
+    }
+    for (unsigned i = 0; i < 2; ++i)
+    {
+        auto edit = waitOne(*f);
+        CHECK(edit.status == Status::eReplace && edit.path == Path::eDictionary &&
+              edit.reason == Reason::eTimeout);
+    }
+    CHECK(!f->poll(r));
+    f->release();
+    fast.timeoutMs = 2000;
+    for (auto prompt : {"Offline", "Broken", "Keep", "Test"})
+    {
+        fast.prompt = prompt;
+        f = KeepItClean::create(fast);
+        CHECK(f && sendLine(*f, term).status == Status::eDeferred);
+        auto edit = waitOne(*f);
+        CHECK(edit.status == Status::eReplace);
+        CHECK(edit.path == (std::string(prompt) == "Test" ? Path::eModel : Path::eDictionary));
+        f->release();
+    }
     std::cout << "All API checks passed.\n";
 }

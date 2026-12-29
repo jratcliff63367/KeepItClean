@@ -72,3 +72,17 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         print({name: seen.count(name) for name in profiles})
         raise RuntimeError("Missing or unexpected inference requests")
     server.shutdown()
+
+# Exercise each shipped dictionary against the full corpus with no model listening.
+for name in profiles:
+    capture = subprocess.run([sys.argv[2], str(server.server_port), name], capture_output=True,
+                             text=True, timeout=10)
+    assert capture.returncode == 1
+    rows = [json.loads(line) for line in capture.stdout.splitlines()]
+    assert len(rows) == 50
+    for row in rows:
+        result = row["dictionary"]
+        if row["category"] == "Clean":
+            assert result["status"] == "Clean bypass" and result["output"] == row["input"]
+        else:
+            assert result["status"] == "Substituted" and result["output"] != row["input"]

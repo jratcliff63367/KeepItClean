@@ -13,9 +13,10 @@ using Clock = std::chrono::steady_clock; ///< Monotonic deadline clock.
 /// Original byte interval selected by the spelling detector.
 struct Span
 {
-    size_t first; ///< Inclusive byte offset.
-    size_t end;   ///< Exclusive byte offset.
-    bool certain; ///< Exact normalized matches cannot be waved through by the model.
+    size_t first;          ///< Inclusive byte offset.
+    size_t end;            ///< Exclusive byte offset.
+    std::string_view term; ///< Canonical word borrowed from the immutable detector.
+    bool certain;          ///< Exact normalized matches cannot be waved through by the model.
 };
 
 /// Immutable normalized vocabulary shared by submission and output review.
@@ -50,6 +51,7 @@ struct Job
     std::string text;           ///< Immutable copy retained until processing completes.
     std::vector<Span> spans;    ///< Approved editing intervals.
     Clock::time_point deadline; ///< Absolute expiration for all edits combined.
+    int slot{-1};               ///< Reserved preferred-mode slot, or -1 for queued model work.
 };
 
 /** @brief Run constrained local inference and splice only validated edits.

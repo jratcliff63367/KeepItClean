@@ -42,7 +42,10 @@ bool demonstrate(const std::string& name, uint16_t port, bool batch, unsigned li
 {
     std::ifstream file(std::string(PROFILE_DIR) + name + ".md");
     std::string prompt{std::istreambuf_iterator<char>(file), {}};
+    std::ifstream choices(std::string(PROFILE_DIR) + name + ".dict");
+    std::string dictionary{std::istreambuf_iterator<char>(choices), {}};
     Config settings;
+    settings.replacements = dictionary.c_str();
     settings.port = port;
     settings.prompt = prompt.c_str();
     settings.temperature = .65f;
@@ -61,6 +64,10 @@ bool demonstrate(const std::string& name, uint16_t port, bool batch, unsigned li
     {
         auto line = decode(hex);
         auto start = std::chrono::steady_clock::now();
+        auto fast = filter->replace(line.data(), static_cast<uint32_t>(line.size()));
+        auto micros =
+            std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
+        start = std::chrono::steady_clock::now();
         auto r = filter->submit(++id, line.data(), static_cast<uint32_t>(line.size()));
         bool queued = r.status == Status::eDeferred;
         while (r.status == Status::eDeferred && !filter->poll(r))
@@ -78,10 +85,17 @@ bool demonstrate(const std::string& name, uint16_t port, bool batch, unsigned li
             nlohmann::json row = {{"id", id},         {"profile", name},  {"category", category},
                                   {"input", line},    {"output", r.text}, {"status", status},
                                   {"reason", reason}, {"queued", queued}, {"ms", ms}};
+            row["dictionary"] = {{"output", fast.text},
+                                 {"us", micros},
+                                 {"reason", reasons[static_cast<unsigned>(fast.reason)]},
+                                 {"status", fast.status == Status::ePass      ? "Clean bypass"
+                                            : fast.status == Status::eReplace ? "Substituted"
+                                                                              : "Withheld"}};
             std::cout << row.dump() << std::endl;
         }
         else
             std::cout << "Sender     " << line << "\n"
+                      << "Dictionary " << fast.text << " (" << micros << " us)\n"
                       << status << " " << reason << "  " << r.text << " (" << ms << " ms)" << std::endl;
     }
     if (id != limit)
