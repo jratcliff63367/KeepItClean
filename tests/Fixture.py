@@ -7,7 +7,10 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-profiles = {"Thoth": "ibis", "Humor": "waffle", "Direct": "rival", "Dry": "participant"}
+root = Path(__file__).resolve().parents[1]
+profiles = ["Minimal", "Diplomat", "Deadpan", "Silly", "Absurdist", "Shakespeare", "Thoth"]
+prompts = {name: (root / "examples/prompts" / (name + ".md")).read_text().strip()
+           for name in profiles}
 seen = []
 
 
@@ -24,20 +27,28 @@ class Handler(BaseHTTPRequestHandler):
         assert data["response_format"]["json_schema"]["schema"]["required"] == ["edit"]
         system, question = data["messages"]
         assert system["role"] == "system" and question["role"] == "user"
-        assert "clean substitute" in question["content"]
-        mode = question["content"].splitlines()[1]
-        for name in profiles:
-            if mode == (Path(__file__).resolve().parents[1] / "examples/prompts" / (name+".md")).read_text().strip():
+        whole = "entire chat" in system["content"]
+        if whole:
+            assert isinstance(json.loads(question["content"]), str)
+            mode = system["content"].splitlines()[0]
+        else:
+            assert "clean substitute" in question["content"]
+            mode = question["content"].splitlines()[1]
+        for name, prompt in prompts.items():
+            if mode == prompt.splitlines()[-1]:
+                assert whole == (name != "Minimal")
+                seen.append(name)
                 mode = name
                 break
-        if mode in profiles:
+        if mode == "Whole":
+            assert whole and json.loads(question["content"]).startswith("Go ")
             seen.append(mode)
         if mode == "Slow":
             time.sleep(0.25)
             return
-        edits = dict(profiles, Sentence="That rival mined the lift!", Large="x"*161, Echo=bytes.fromhex("6675636b").decode(),
+        edits = dict(Whole="Take the lift now.", Oversize="y"*513, Sentence="That rival mined the lift!", Large="x"*161, Echo=bytes.fromhex("6675636b").decode(),
                      Command="/exit", Keep="KEEP")
-        obj = {"edit": edits.get(mode, "edited")}
+        obj = {"edit": edits.get(mode, "Complete synthetic rewrite." if whole else "edited")}
         if mode == "Extra":
             obj["extra"] = True
         content = "{" if mode == "Broken" else json.dumps(obj)
@@ -55,7 +66,9 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     print("OFFLINE protocol tests, synthetic replies. Run voices for real inference.", flush=True)
     for executable in sys.argv[1:]:
-        subprocess.run([executable, str(server.server_port)], check=True, timeout=15)
-    if seen != [name for name in profiles for _ in range(2)]:
+        # Keep all readable examples on the test console.
+        subprocess.run([executable, str(server.server_port)], check=True, timeout=25)
+    if seen.count("Whole") != 1 or any(seen.count(name) != 42 for name in profiles[1:]) or seen.count("Minimal") < 42:
+        print({name: seen.count(name) for name in profiles})
         raise RuntimeError("Missing or unexpected inference requests")
     server.shutdown()

@@ -129,6 +129,28 @@ int main(int argc, char** argv)
         }
         f->release();
     }
+    c.prompt = "@rewrite\r\nWhole";
+    f = KeepItClean::create(c);
+    CHECK(f && sendLine(*f, "Go " + term + " " + term + " now.").status == Status::eDeferred);
+    r = waitOne(*f);
+    CHECK(r.status == Status::eReplace && std::string(r.text) == "Take the lift now.");
+    CHECK(sendLine(*f, "Hold the lift").status == Status::ePass);
+    f->release();
+
+    for (auto prompt : {"@rewrite\nEcho", "@rewrite\nKeep", "@rewrite\nCommand", "@rewrite\nOversize",
+                        "@rewrite\nExtra", "@rewrite\nBroken", "@rewrite\nCut"})
+    {
+        c.prompt = prompt;
+        f = KeepItClean::create(c);
+        CHECK(f && sendLine(*f, term).status == Status::eDeferred);
+        CHECK(waitOne(*f).reason == Reason::eUnsafe);
+        if (std::string(prompt) == "@rewrite\nKeep")
+        {
+            CHECK(sendLine(*f, "shellfish").status == Status::eDeferred);
+            CHECK(waitOne(*f).status == Status::ePass);
+        }
+        f->release();
+    }
     c.capacity = 16;
     c.prompt = "Test";
     c.vocabularyHex = "746f776572";

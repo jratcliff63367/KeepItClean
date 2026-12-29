@@ -5,4 +5,4 @@
 - Keep the public header in include/public. Implementation headers belong in include/private, implementation in source, build support in build and scripts in scripts.
 - Keep application style in host-supplied prompts. Preserve the synchronous clean path and bounded asynchronous review. Never introduce canned replies into production.
 - Encode screening terms and offensive samples in hex. Keep decoded logs, build output and model files out of version control.
-- Run the offline tests before submitting. For prompt or inference changes exercise all four live profiles and report the model and any limitations.
+- Run the offline tests before submitting. For prompt or inference changes exercise all seven live profiles and report the model and any limitations.

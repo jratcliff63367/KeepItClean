@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the four-profile comparison against a host-supplied GGUF and llama-server.
+# Run the seven-profile comparison against a host-supplied GGUF and llama-server.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 model=${1:?Pass the absolute path to a local GGUF}
@@ -17,7 +17,7 @@ trap 'kill "$pid" 2>/dev/null || true; wait "$pid" || true' EXIT
 for ((i=0;i<120;i++)); do
     kill -0 "$pid" 2>/dev/null || break
     if curl --noproxy '*' --max-time 1 -fs "http://127.0.0.1:$port/health" >/dev/null; then
-        out/voices "$port"
+        python3 scripts/compare.py --port "$port" --model "$(basename "$model")" --save out/capture
         exit 0
     fi
     sleep 1

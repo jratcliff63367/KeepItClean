@@ -23,21 +23,27 @@ The detector retains original UTF-8 byte ranges while building a separate compar
 
 The initial vocabulary is intentionally small and English-oriented. Supply up to 256 whitespace-separated lowercase ASCII words encoded as hex (3–32 letters each, up to 17,000 configuration bytes total). For example, `746f776572` makes “tower” the only term. This replaces the default dictionary and disables its exceptions. Test changes against real benign chat. False positives and missed evasions are possible. This is a language filter, not a general harassment detector.
 
+## Two editing scopes
+
+A trusted first line of `@rewrite` opts into a whole-message edit. The worker sends one JSON-quoted message, including any flagged words, with the host instructions in the system role. It requests the entire replacement in a single edit field. With ambiguous-only input it can accept KEEP. A definite hit rules out KEEP. A candidate must be printable, clean on rescan and within 512 bytes. The original message is never returned as a fallback on model failure. No automatic retries or canned text are used.
+
+The example runner uses 96 tokens, temperature 0.65 and a 60-second deadline so that a slow local CPU has room to finish. The public defaults remain unchanged. Protect the original packet separately from the generated delivery. The library cannot infer who actually took a tower, or whether an instruction about a mine is still correct. Use span mode for channels in which exact instructions matter. Review generated lines before enabling broad deployment.
+
 ## Generation and limits
 
-The model sees one message at a time, with the selected interval masked. For ambiguous matches it also receives the original candidate and may answer KEEP. Exact normalized matches cannot be accepted that way. Other words in the message can still be visible to the model. For multiple spans, each request uses the original context. The library alone splices the approved edits. A failure discards the whole result.
+For the default span mode, the model sees one message at a time, with the selected interval masked. For ambiguous matches it also receives the original candidate and may answer KEEP. Exact normalized matches cannot be accepted that way. Other words in the message can still be visible to the model. For multiple spans, each request uses the original context. The library alone splices the approved edits. A failure discards the whole result.
 
 | Resource | Limit or policy |
 | --- | --- |
 | Message | 1–512 UTF-8 bytes, no control characters or line separators |
-| Comparison | Up to 1,024 folded letters, eight spans and 64 comparison positions per repeated-letter search |
+| Comparison | Up to 1,024 folded letters and eight spans. Up to 64 positions per repeated-letter match before consuming trailing repeats |
 | Response | HTTP 200, at most 32 KiB, completed choice, single JSON edit field |
-| Edit | At most 160 bytes, checked again by the detector, no angle brackets or slash |
+| Individual span edit | At most 160 bytes, checked again by the detector, no angle brackets or slash |
 | Final payload | At most 512 bytes plus one terminating zero |
 | Default mailbox | 32 outstanding IDs including unread results |
 | Default deadline | 10 seconds across the entire message |
 
-The detector checks spelling, not truth or grammar. A model can misunderstand a joke, follow hostile text or choose an inappropriate phrase. Only bytes outside the selected intervals are guaranteed unchanged. An embedded match can select a whole token. Treat loopback as a trusted local deployment boundary and keep the model endpoint private.
+The detector checks spelling, not truth or grammar. A model can misunderstand a joke, follow hostile text or choose an inappropriate phrase. In span mode, only bytes outside the selected intervals are guaranteed unchanged. An embedded match can select a whole token. Treat loopback as a trusted local deployment boundary and keep the model endpoint private.
 
 ## Verification
 
