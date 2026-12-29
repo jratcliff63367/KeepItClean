@@ -1,6 +1,6 @@
 # KeepItClean
 
-KeepItClean is a C++17 chat library. A clean message can be delivered immediately. For a suspected match, a worker asks a local language model to edit individual words or rewrite the entire message. The host chooses the voice by passing a UTF-8 string. There are no game dependencies or built-in jokes.
+KeepItClean is a C++17 chat library. A clean message can be delivered immediately. For a suspected match, choose local substitutions, a local language model or both. The host chooses the voice by passing a UTF-8 string. There are no game dependencies or built-in jokes.
 
 The idea came from a multiplayer game in which the sender could see their original outburst while everybody else saw a surprisingly polite version. The host still decides who receives each version.
 
@@ -19,6 +19,29 @@ ctest --test-dir out -V
 **The test console prints uncensored input.** Vocabulary and test cases use hexadecimal bytes in source. CTest also saves local transcripts under the build directory. Keep those files out of public CI logs. Hex encoding is a source presentation choice, not encryption.
 
 The offline suite uses synthetic HTTP replies, 560 independent spelling checks and an HTML export test. No model or account is needed. Run the live comparison to judge the writing.
+
+## Choose a delivery policy
+
+| Config mode | When a word matches | When the model cannot help |
+| --- | --- | --- |
+| `Mode::eDictionaryOnly` | Substitute synchronously, zero inference workers | No endpoint or prompt needed |
+| `Mode::eLlmPreferred` | Reserve an idle slot or substitute immediately | Substitute on timeout, transport error, unsafe output or KEEP |
+| `Mode::eLlmOnly` | Use the original bounded queue, the compatibility default | Reject on failure |
+
+Pass a trusted UTF-8 string in `Config::replacements` for the first two policies. Each [example prompt](examples/prompts/) has a matching .dict file. Keys are canonical lowercase ASCII words encoded in hex, followed by one space and pipe-separated alternatives. A wildcard covers unlisted matches. The screening vocabulary is independent. For example, with a custom vocabulary containing `746f776572` the following policy rewrites “tower” and its detected variants.
+
+```cpp
+keepitclean::Config config;
+config.mode = keepitclean::Mode::eLlmPreferred;
+config.prompt = "@rewrite\nKeep tactical directions intact.";
+config.vocabularyHex = "746f776572";
+config.replacements = "746f776572 spire|obelisk|turret\n* landmark|structure";
+config.timeoutMs = 1500;
+config.maxConcurrentInference = 1;
+config.dutyPercent = 50;
+```
+
+Use `mayContainProfanity()` for screening alone or `replace()` for a complete synchronous pass. Normally call `submit()` directly so input is scanned once. Inspect `Result::path` and `reason` even on successful replacements. A dictionary result with `eBusy` means no inference slot was available. The HTML report compares independent dictionary and model timings and shows the outcome of each.
 
 ## Compare seven voices
 
@@ -60,7 +83,7 @@ Run `./out/voices 8080` for plain console output or `./out/voices 8080 Thoth 1` 
 
 ## Choose the scope in the prompt
 
-Existing prompts use the original word replacement path. Put `@rewrite` alone on the first line to request one whole-message edit, followed by the trusted instructions. Both LF and CRLF work. The public header is unchanged. The library never infers scope from player text or a filename. The host decides which prompt to supply. Reload the instance after editing it.
+Existing prompts use the original word replacement path. Put `@rewrite` alone on the first line to request one whole-message edit, followed by the trusted instructions. Both LF and CRLF work. The library never infers scope from player text or a filename. The host decides which prompt to supply. Reload the instance after editing it.
 
 ## Embed in a CMake project
 
@@ -82,7 +105,7 @@ if (!filter)
 
 // In the chat handler, use a unique ID and the actual wire byte count.
 auto reply = filter->submit(42, "Cover the lift!", 15);
-// Deliver ePass now. For eDeferred, retain the routing record keyed by ID.
+// Deliver ePass or eReplace now. For eDeferred, retain the routing record keyed by ID.
 // Withhold eReject. Drain once per event-loop iteration.
 while (filter->poll(reply))
 {

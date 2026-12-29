@@ -203,11 +203,13 @@ std::vector<Span> Detector::scan(std::string_view text) const
         for (size_t j = i; j < end; ++j)
             token += letters[j].value;
         size_t stop = 0;
+        std::string_view match;
         bool certain = false;
         for (const auto& term : m_words)
         {
             if (token == term)
             {
+                match = term;
                 stop = end;
                 certain = true;
                 break;
@@ -239,6 +241,7 @@ std::vector<Span> Detector::scan(std::string_view text) const
                         continue;
                     if (term.size() < 4 && (!boundary || start != i))
                         continue;
+                    match = term;
                     stop = std::max(j, end);
                     certain = boundary && start == i;
                     break;
@@ -249,6 +252,7 @@ std::vector<Span> Detector::scan(std::string_view text) const
                 for (const auto& term : m_words)
                     if (term.size() >= 4 && near(token, term))
                     {
+                        match = term;
                         stop = end;
                         break;
                     }
@@ -261,7 +265,7 @@ std::vector<Span> Detector::scan(std::string_view text) const
         }
         if (spans.size() >= 8)
             throw std::length_error("too many spans");
-        spans.push_back({letters[i].first, letters[stop - 1].end, certain});
+        spans.push_back({letters[i].first, letters[stop - 1].end, match, certain});
         i = stop;
     }
     return spans;

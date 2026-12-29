@@ -65,7 +65,7 @@ def write_report(path, primary, spotlight=()):
 
 
 def main():
-    """Build an HTML file, optionally adding a separate first-case model comparison."""
+    """Build an HTML file, optionally adding a separate additional model comparisons."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build", type=Path, default=ROOT / "out")
     parser.add_argument("--port", type=int, default=18080)
@@ -75,7 +75,7 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "out/KeepItClean.html")
     parser.add_argument("--read", type=Path, help="Read previously captured profile JSONL files")
     parser.add_argument("--save", type=Path, help="Keep local records for a later comparison")
-    parser.add_argument("--spotlight", type=Path, action="append", default=[], help="Additional seven-profile capture of case 1")
+    parser.add_argument("--spotlight", type=Path, action="append", default=[], help="Additional seven-profile capture of leading cases")
     parser.add_argument("--spotlight-model", action="append", default=[])
     args = parser.parse_args()
     if len(args.spotlight) != len(args.spotlight_model):
@@ -91,8 +91,13 @@ def main():
         for name, rows in data.items():
             (args.save / (name + ".jsonl")).write_text(
                 "".join(json.dumps(r) + "\n" for r in rows), encoding="utf8")
-    other = [assemble(args.build, load_run(path), name, 1, 1)
-             for path, name in zip(args.spotlight, args.spotlight_model)]
+    other = []
+    for path, name in zip(args.spotlight, args.spotlight_model):
+        captured = load_run(path)
+        length = len(next(iter(captured.values())))
+        if not 1 <= length <= args.count:
+            parser.error("Spotlight must cover a nonempty prefix of the main cases")
+        other.append(assemble(args.build, captured, name, length, 1))
     write_report(args.output, primary, other)
     print(args.output)
     if any(r["reason"] in ("Timeout", "Unavailable") for rows in data.values() for r in rows):

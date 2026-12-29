@@ -197,7 +197,7 @@ Result review(const Config& config, const Detector& detector, const Job& job) no
         if (changed)
         {
             for (auto span : detector.scan(output))
-                if (span.certain)
+                if (span.certain || config.mode == Mode::eLlmPreferred)
                     throw Reason::eUnsafe;
         }
         return result(job.id, changed ? Status::eReplace : Status::ePass, Reason::eNone, output);

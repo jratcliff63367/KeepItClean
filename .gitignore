@@ -4,4 +4,4 @@
 __pycache__/
 
 *.jsonl
-KeepItClean.html
+KeepItClean*.html

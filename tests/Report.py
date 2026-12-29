@@ -19,14 +19,15 @@ for profile in compare.TARGETS:
         group, code = row.split()
         samples[profile].append(dict(profile=profile, id=i+1, input=bytes.fromhex(code).decode(),
                                      category=group, output=probe, status="Edited",
-                                     ms=10, queued=True, reason=""))
+                                     ms=10, queued=True, reason="",
+                                     dictionary=dict(output=probe, us=10, status="Substituted", reason="")))
 run = compare.assemble(Path(sys.argv[1]), samples, "fixture", 50, 1)
 assert all((case["strength"] == "Clear") == (case["category"] == "Clean") for case in run["items"])
 with tempfile.TemporaryDirectory() as folder:
     path = Path(folder) / "local.html"
     compare.write_report(path, run)
     html = path.read_text(encoding="utf8")
-    assert probe not in html
+    assert probe not in html and "Dictionary only" in html
     report = json.loads(re.search(r'id="capture">(.*?)</script>', html).group(1))
     assert report["primary"] == run
     assert sum(len(case["rows"]) for case in run["items"]) == 350
