@@ -1,0 +1,4 @@
+/out*/
+*.gguf
+*.log
+__pycache__/
