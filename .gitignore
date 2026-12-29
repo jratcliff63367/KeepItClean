@@ -2,3 +2,6 @@
 *.gguf
 *.log
 __pycache__/
+
+*.jsonl
+KeepItClean.html

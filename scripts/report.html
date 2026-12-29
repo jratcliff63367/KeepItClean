@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KeepItClean · Voice comparison</title>
+<style>
+*{box-sizing:border-box}
+:root{font:16px/1.48 system-ui,sans-serif;color:#192e35;background:#f5f4ef;--muted:#56686d;--teal:#006659;--line:#d9ded8}
+body{margin:0}
+main,header>div{max-width:1250px;margin:auto;padding:26px 4%}
+header{background:#122b32;color:#fff}
+header>div{display:flex;gap:18px;align-items:center;justify-content:space-between}
+header strong{font-size:21px;letter-spacing:-.7px}
+header small{color:#ade4cf}
+h1{font:normal clamp(32px,4vw,52px)/1.1 Georgia,serif;margin:8px 0 12px;letter-spacing:-1px}
+h2{font:normal 27px/1.2 Georgia,serif;margin:0 0 14px}
+p{margin:6px 0 14px}
+small,.sub,details{color:var(--muted);font-size:14px}
+label,.kicker,th{font-size:11px;letter-spacing:1.15px;text-transform:uppercase;font-weight:700}
+.kicker{color:var(--teal)}
+.stats,.controls,.Nav{display:flex;flex-wrap:wrap;gap:12px}
+.stats{margin:24px 0}
+.stats>div{flex:1;background:#fff;border:1px solid var(--line);padding:14px 18px;border-radius:10px;min-width:132px}
+.stats b{display:block;font-size:25px;line-height:1.35;font-variant-numeric:tabular-nums}
+input,select,button{font:inherit;background:#fff;color:inherit;border:1px solid #becbc6;max-width:100%;padding:9px 12px;border-radius:7px}
+button,select,summary{cursor:pointer}
+button:hover,button.active{background:#096459;color:white}
+button:disabled{opacity:.42;cursor:default}
+label select,label input{display:block;font-size:15px;margin-top:4px;letter-spacing:normal;text-transform:none;font-weight:400;width:100%}
+.controls label{flex:1;min-width:155px}
+.controls label:last-child{flex:2}
+.Nav{align-items:center;margin:16px 0;gap:8px}
+.Nav small{margin-right:auto}
+#original{background:#193941;color:#fff;border-radius:12px;padding:22px 26px;margin:14px 0}
+#original small{color:#b1e8d8}
+#original p{font:normal 24px/1.4 Georgia,serif;margin:9px 0}
+article{display:grid;grid-template-columns:155px 1fr;background:white;border:1px solid var(--line);border-radius:11px;margin:10px 0;overflow:hidden}
+article h3{margin:0;padding:18px;font-size:17px;color:var(--teal);border-left:4px solid #5caa96}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr))}
+.cell{padding:16px;border-left:1px solid var(--line);overflow-wrap:anywhere}
+.cell p{margin:7px 0 0}
+.cell small{font-size:12px;display:block}
+.target{background:#fbf4e6}
+.target .kicker{color:#85551a}
+.error{color:#a23820;background:#fff6f2}
+details{margin:14px 0 24px}
+summary{font-weight:600}
+table{width:100%;text-align:left;border-collapse:collapse;margin:10px 0;font-variant-numeric:tabular-nums}
+td,th{padding:8px;border-bottom:1px solid #d0d8d4}
+#breakdown{overflow:auto}
+#compare{margin:26px 0 12px}
+footer{padding:22px 0;border-top:1px solid var(--line);margin-top:25px}
+@media(max-width:730px){article{display:block}article h3{padding:12px}.cell{border-left:none;border-top:1px solid var(--line)}.stats{gap:6px}.stats>div{padding:10px}.Nav select{max-width:55%}header>div{padding:16px}header small{font-size:12px}.controls label{min-width:128px}.grid{display:block}}
+@media print{.Nav,.controls,button{display:none}article{break-inside:avoid}}
+</style>
+<header><div><strong>KeepItClean</strong><small>LOCAL MODEL TEST &nbsp; / &nbsp; Uncensored inputs</small></div></header>
+<main>
+<div class="kicker" id="model"></div>
+<h1>Seven ways to say it</h1>
+<p class="sub" id="intro"></p>
+<div class="stats" id="stats"></div>
+<details><summary>See performance by voice and how to read the results</summary>
+<div id="breakdown"></div>
+<p>Timing runs from submission through the final poll, including local HTTP, queueing and any multiple edits. The median includes only messages sent for review. These are observed wall times on a shared CPU host. The spotlight runs use different concurrency and stay out of the totals.</p>
+<p>Strong means at least one complete normalized match. Possible means a fuzzy or embedded match only. Clear means no flagged text. These are detector rules, not probability estimates. Edited means the output passed mechanical validation. The filter cannot judge whether a line is funny or faithful.</p>
+<p>Unsafe covers failed validation, including incomplete JSON, forbidden characters, a further dictionary hit or an invalid KEEP. A timeout means the review missed its deadline. Withheld text never reached recipients. No replacement was invented for a missing result.</p></details>
+<div class="controls">
+<label>Category<select id="cat"><option value="">All categories</option></select></label>
+<label>Show voice<select id="voice"><option value="">All seven</option></select></label>
+<label>Outcome<select id="outcome"><option value="">All results</option><option>Edited</option><option>Withheld</option><option>Passed</option><option>Kept after review</option><option>Timeout</option><option>Unsafe</option></select></label>
+<label>Search<input type="search" id="q" placeholder="Original or delivered text"></label>
+</div>
+<div class="Nav"><button id="prev" aria-label="Previous case">←</button><select id="cases" aria-label="Choose a case"></select><button id="next" aria-label="Next case">→</button><small id="count"></small><button id="reset">Tower comparison</button></div>
+<div id="original"></div>
+<div id="compare"></div>
+<div id="rows"></div>
+<footer class="sub">Read for meaning first. Did the warning stay a warning? Did the compliment stay a compliment? Would the same player still recognize what they meant?</footer>
+</main>
+<script type="application/json" id="capture">__CAPTURE__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const {primary,spotlight,targets}=JSON.parse($("capture").textContent);
+const profiles=Object.keys(targets), all=primary.items.flatMap(x=>x.rows);
+function add(parent,tag,text="",cls=""){const n=document.createElement(tag);n.className=cls;n.textContent=text;parent.append(n);return n}
+function opt(parent,value,text){const o=add(parent,"option",text);o.value=value}
+function time(ms){return ms>=1000?(ms/1000).toFixed(2)+" s":ms<.1?"<0.1 ms":ms.toFixed(1)+" ms"}
+function median(rows){const a=rows.filter(x=>x.queued).map(x=>x.ms).sort((a,b)=>a-b),i=a.length>>1;return a.length?time(a.length%2?a[i]:(a[i-1]+a[i])/2):"—"}
+const tally=(rows,status)=>rows.filter(x=>x.status===status).length;
+$("model").textContent=primary.model+" · "+primary.jobs+" concurrent voice"+(primary.jobs===1?"":"s");
+$("intro").textContent=primary.items.length+" messages, "+all.length+" decisions. The first case pairs each live result with the writing sample from the design discussion. The model never saw those samples.";
+for(const [label,value] of [["Edited",tally(all,"Edited")],["Withheld",tally(all,"Withheld")],["Passed",tally(all,"Passed")],["Median review",median(all)]]){
+ const d=add($("stats"),"div");add(d,"small",label);add(d,"b",value)}
+const table=add($("breakdown"),"table"),h=add(table,"tr");
+for(const title of ["Profile","Edited","Withheld","Timeouts¹","Passed","Median"])add(h,"th",title);
+for(const p of profiles){
+ opt($("voice"),p,p);const rs=all.filter(r=>r.profile===p),tr=add(table,"tr");
+ for(const value of [p,tally(rs,"Edited"),tally(rs,"Withheld"),rs.filter(x=>x.reason==="Timeout").length,tally(rs,"Passed"),median(rs)])add(tr,"td",value)}
+add($("breakdown"),"small","¹ Included in withheld. Passed includes "+all.filter(r=>r.queued&&r.status==="Passed").length+" flagged messages kept after review. Use the outcome filter to inspect possible misses.");
+for(const cat of new Set(primary.items.map(x=>x.category)))opt($("cat"),cat,cat);
+function accepted(r){return (!$("voice").value||$("voice").value===r.profile)&&(!$("outcome").value||[r.status,r.reason,r.queued&&r.status==="Passed"?"Kept after review":""].includes($("outcome").value))}
+function cell(grid,r,label){
+ const n=add(grid,"div","",r.reason||(r.queued&&r.status==="Passed")?"cell error":"cell");
+ add(n,"div",label,"kicker");add(n,"small",[r.status,r.reason,time(r.ms),r.queued?(r.status==="Passed"?"Kept after review":""):"Bypass"].filter(Boolean).join(" · "));
+ add(n,"p",r.output||"No message delivered.")}
+let found=[];
+function show(){
+ const i=$("cases").selectedIndex,x=found[i];$("prev").disabled=i<1;$("next").disabled=i<0||i+1>=found.length;
+ $("count").textContent=found.length+" of "+primary.items.length+" cases";
+ for(const id of ["original","compare","rows"])$(id).replaceChildren();
+ if(!x){add($("original"),"p","No matching cases. Try clearing a filter.");return}
+ add($("original"),"small","CASE "+String(x.id).padStart(2,"0")+"   /   "+x.category+"   ·   "+x.strength+"   ·   "+x.spans+" flagged span"+(x.spans===1?"":"s"));
+ add($("original"),"p",x.text);
+ if(x.id===1)add($("compare"),"small","The reference lines are writing targets. All model columns show actual delivery decisions. Filters use the main run.");
+ for(const r of x.rows.filter(accepted)){
+  const card=add($("rows"),"article");add(card,"h3",r.profile);const grid=add(card,"div","","grid");
+  if(x.id===1){const t=add(grid,"div","","cell target");add(t,"div","Writing target","kicker");add(t,"p",targets[r.profile])}
+  cell(grid,r,primary.model);
+  if(x.id===1)for(const run of spotlight)cell(grid,run.items[0].rows.find(a=>a.profile===r.profile),run.model);
+ }}
+function select(){
+ const saved=$("cases").value,q=$("q").value.toLowerCase().trim();
+ found=primary.items.filter(x=>(!$("cat").value||x.category===$("cat").value)&&x.rows.some(r=>accepted(r)&&(x.text+" "+r.output).toLowerCase().includes(q)));
+ $("cases").replaceChildren();for(const x of found)opt($("cases"),x.id,String(x.id).padStart(2,"0")+" · "+x.category);
+ if(found.some(x=>x.id===Number(saved)))$("cases").value=saved;show()}
+for(const id of ["cat","voice","outcome","q"])$(id).oninput=select;
+$("cases").onchange=show;
+$("prev").onclick=()=>{$("cases").selectedIndex--;show()};
+$("next").onclick=()=>{$("cases").selectedIndex++;show()};
+$("reset").onclick=()=>{for(const id of ["cat","voice","outcome","q","cases"])$(id).value="";select()};
+select();
+</script>
+</html>
