@@ -1,0 +1,20 @@
+cmake_minimum_required(VERSION 3.18)
+project(KeepItClean VERSION 0.1.0 LANGUAGES CXX)
+
+find_package(Threads REQUIRED)
+find_package(CURL REQUIRED)
+find_path(JSON_INCLUDE nlohmann/json.hpp REQUIRED)
+find_path(UTF8_INCLUDE utf8proc.h REQUIRED)
+find_library(UTF8_LIB utf8proc REQUIRED)
+
+add_library(KeepItClean STATIC source/Detector.cpp source/Inference.cpp source/KeepItClean.cpp)
+add_library(KeepItClean::KeepItClean ALIAS KeepItClean)
+target_compile_features(KeepItClean PUBLIC cxx_std_17)
+target_include_directories(KeepItClean PUBLIC include/public PRIVATE include/private ${UTF8_INCLUDE} ${JSON_INCLUDE})
+target_link_libraries(KeepItClean PRIVATE Threads::Threads CURL::libcurl ${UTF8_LIB})
+set_target_properties(KeepItClean PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+    include(CTest)
+    include(build/Examples.cmake)
+endif()

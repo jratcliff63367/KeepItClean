@@ -1,0 +1,8 @@
+BasedOnStyle: Microsoft
+ColumnLimit: 110
+IndentWidth: 4
+NamespaceIndentation: None
+PointerAlignment: Left
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+SeparateDefinitionBlocks: Always
